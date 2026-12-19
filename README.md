@@ -1,5 +1,7 @@
 # Trickcal-Bottleneck-Server
 
+[진행 일지](#진행-일지) · [뽑기 복구](docs/reliability-upgrade-20261109.md) · [배포 및 롤백](docs/linux-deployment-validation-20261115.md) · [Heartbeat 부하 시험](docs/heartbeat-aggregation-validation-20261117.md)
+
 에피드게임즈의 트릭컬 리바이브에서 발생할 수 있는 서버 병목 현상을 예상하고 해결 방안을 설계해보는
 프로젝트입니다. 트릭컬 리바이브의 실제 서버 로직과는 무관하며, 서버 프로그래밍의 설계와 구조를
 익히기 위한 개인 학습용 리포지토리입니다.
@@ -12,6 +14,7 @@
 
 ## APM으로 보완한 운영 관측·검증
 
+- **Heartbeat 집계 전후 비교:** 로컬에서 3만 접속을 120초씩 유지하며 변경 전후 각각 3회 시험했다. 메모리 사용량의 중앙값은 수집기에서 605.5 → 182.0 MiB로 줄고, 게임 서버에서 17.4 MiB 늘었다. 변경 후 100ms 이상 걸린 33건은 모두 단계별 기록이 남았다. [실측표](docs/heartbeat-aggregation-validation-20261117.md) · [실행별 집계](docs/evidence/heartbeat-aggregation-20261117.json)
 - **비동기 매칭 추적:** 매칭 접수·생성·결과 전송을 구분하고 원 요청과 연결했다. 20명 시범 재검증에서 결과 unknown 20건→0건, 결과 trace·원 요청 연결 각 20건을 확인했다.
 - **3만 동접 수집 검증:** APM ON 6회에서 기본 요청 2,659,080건의 건수와 trace ID를 대조해 누락·중복 0건을 확인했다. 로그인/Heartbeat 부하이며 정상 내부 상세는 1% 선택 정책이다.
 - **디스크 재전송 복구:** 실제 실행에서 3,072건을 보관한 뒤 모두 재전송했다. 저장된 묶음의 복구이며 무제한 장애 내성을 뜻하지 않는다.
@@ -219,6 +222,8 @@ SQL에 `ORDER BY`를 추가해도 캐시 히트 경로에서 다시 흐트러질
 
 ## 진행 일지
 
+[전체 커밋 보기](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commits/main/)
+
 | 날짜 | 내용 |
 |---|---|
 | 2026-08-05 | 최초 문제 진단(하트비트/재접속 과다) 논의 |
@@ -230,9 +235,19 @@ SQL에 `ORDER BY`를 추가해도 캐시 히트 경로에서 다시 흐트러질
 | 2026-08-11 | 백로그 3건 해결 — 보드 정렬, 전투력 계산 연결, 극장 재화 복구 원자성(Lua 스크립트) |
 | 2026-08-12 | 전투력 계산 연결 실기동 검증 완료 |
 | 2026-08-13 | 극장 락 하드 타임아웃 안전장치(연결 종료 + 5분 터치 무응답) 구현·검증, 커밋·push 완료 |
+| 2026-08-14 | 3만 접속 시험에서 확인한 연결 지연 원인과 극장 이용 중 연결이 끊긴 경우의 처리 과정을 문서화했다. [`86b7e91`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/86b7e91f8ff93fae9d0363c63d8ae9449c7611a8) |
+| 2026-09-04 | 대화형 클라이언트와 Orleans Dashboard를 추가하고 관리자 로그인 경로 판정을 수정했다. [`d7e12e3`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/d7e12e352b0b6185be7214d3f899b0eb7193f9ad) [`b93ee85`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/b93ee85bd87f190f4b417d66b6e4467d98c074ae) |
+| 2026-10-27 | 패킷 수신부터 응답까지 Grain 호출, Redis 처리, 전송 대기 시간을 APM에서 구분해 볼 수 있도록 계측했다. [`7fd5d04`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/7fd5d04857e341e08ee6fd3ecf22c790286c7b21) |
+| 2026-11-10 | 뽑기 결과를 SQL에 저장한 직후 서버를 강제 종료했다. 재기동 후 같은 요청 ID로 추첨 결과와 재화 잔액을 대조했다. [복구 시험](docs/reliability-upgrade-20261109.md) · [매칭 추적](docs/apm-operational-impact-20261110.md) · [`7ccf728`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/7ccf7281102bfe1e9c4b091a95641ce2bc4ca469) |
+| 2026-11-15 | Ubuntu CI에 서버 빌드와 정합성 검사를 추가했다. 복구 시험은 APM을 끈 상태에서 실행하고 검증 로그 5개를 보관했다. [검사 결과](docs/ci-validation-20261115.md) · [`daee1f6`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/daee1f6050d6a2e22e29b7b5d758e02828c63d41) [`91aec63`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/91aec6357dd5b3753e17dbcc8e0621677411d98e) [`83bdc17`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/83bdc177e469ad26424983d52be16dcca934b3fc) [`b802c59`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/b802c59673ba267ed16b8d27b00bb7ad979c5c2d) |
+| 2026-11-15 | Ubuntu 24.04에서 systemd로 새 버전을 배포했다. 수동 롤백과 기동 실패 시 자동 복원 후 캐릭터와 재화가 유지되는지 확인했다. [배포 기록](docs/linux-deployment-validation-20261115.md) · [`192eb23`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/192eb2349900e2e5408fb7861f42017d60ef31e0) [`5374916`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/5374916dce8e4f1bcda1b3277f4e5a878ac17f21) [`e45702f`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/e45702fc1bdc49ae5ffe198478beb51062a75833) |
+| 2026-11-17 | 정상 Heartbeat는 5초 단위로 집계하고 오류·지연·지정 유저 요청은 개별 추적했다. 동시 추적 버퍼도 늘렸다. [로컬 전후 비교](docs/heartbeat-aggregation-validation-20261117.md) · [`36bed13`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/36bed138cc406bf130769152773bbc7710e54b52) |
+| 2026-11-17 | 서버 검사와 Linux 배포 검사에서 같은 버전의 APM 에이전트를 사용하도록 고정했다. [서버 복구 CI](https://github.com/Sewqp/Trickcal-Bottleneck-Server/actions/runs/43975275057) · [배포 및 롤백 CI](https://github.com/Sewqp/Trickcal-Bottleneck-Server/actions/runs/43975274951) · [`e6702d7`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/e6702d715f11e8b25a5da90aae944c030265bfff) [`5fd9476`](https://github.com/Sewqp/Trickcal-Bottleneck-Server/commit/5fd9476105060b036dda834a52c9581e1e5b3186) |
 
 ---
 
 ## GitHub
+
+[로컬 LLM APM](https://github.com/Sewqp/llm-local-apm)
 
 [Game-Server-CSharp (C# 이전 버전)](https://github.com/Sewqp/Game-Server-CSharp)
